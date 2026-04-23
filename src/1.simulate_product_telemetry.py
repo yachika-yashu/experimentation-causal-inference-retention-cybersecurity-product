@@ -341,11 +341,9 @@ def simulate_user_journey(user):
     # ----------------------------
     # Phased rollout for causal inference
     # ----------------------------
-    # New feature available first on Android, later on iOS
     if onboarding_completed and platform in ROLLOUT_DATES:
         rollout_date = ROLLOUT_DATES[platform]
 
-        # User must still be "in observation window" when rollout happens
         if rollout_date <= install_date + timedelta(days=OBSERVATION_DAYS):
             days_until_rollout = max((rollout_date - install_date).days, 0)
             adoption_offset = days_until_rollout + random.randint(0, 5)
@@ -377,7 +375,6 @@ def simulate_user_journey(user):
     # ----------------------------
     # Repeated sessions / retention behavior
     # ----------------------------
-    # This makes the dataset look more realistic and enables D7 / D30 analysis
     engagement_score = 0.10
     engagement_score += 0.08 * onboarding_completed
     engagement_score += 0.04 * feature_count
@@ -408,7 +405,6 @@ def simulate_user_journey(user):
                 screen_name="home",
             )
 
-            # Repeat feature usage / engagement events
             if feature_count > 0 and np.random.rand() < 0.25:
                 add_event(
                     event_rows,
@@ -486,24 +482,17 @@ def simulate_user_journey(user):
 
 
 def inject_controlled_telemetry_issues(events_df):
-    """
-    Intentionally inject a very small number of realistic telemetry issues
-    so the project can demonstrate data quality checks.
-    """
     events_df = events_df.copy()
 
-    # 1) Duplicate a tiny fraction of events
     dup_n = max(1, int(len(events_df) * 0.003))
     dup_rows = events_df.sample(dup_n, random_state=42).copy()
     dup_rows["event_id"] = [str(uuid.uuid4()) for _ in range(len(dup_rows))]
     events_df = pd.concat([events_df, dup_rows], ignore_index=True)
 
-    # 2) Missing screen_name in a tiny fraction
     null_n = max(1, int(len(events_df) * 0.004))
     null_idx = events_df.sample(null_n, random_state=7).index
     events_df.loc[null_idx, "screen_name"] = None
 
-    # 3) Inconsistent feature_name in a tiny fraction of feature events
     feature_mask = events_df["feature_name"].notna()
     feature_events = events_df[feature_mask]
     bad_n = max(1, int(len(feature_events) * 0.003))
@@ -569,13 +558,9 @@ def main():
     subscriptions_df = pd.DataFrame(all_subscriptions)
     support_df = pd.DataFrame(all_support)
 
-    # Inject controlled telemetry quality issues
     events_df = inject_controlled_telemetry_issues(events_df)
-
-    # Add retention labels to users table
     users_df = add_retention_flags(users_df, events_df)
 
-    # Save files
     users_df.to_csv(os.path.join(DATA_DIR, "users.csv"), index=False)
     events_df.to_csv(os.path.join(DATA_DIR, "events.csv"), index=False)
     subscriptions_df.to_csv(os.path.join(DATA_DIR, "subscriptions.csv"), index=False)

@@ -1,7 +1,10 @@
 pandas
 numpy
-matplotlib
+fastapi
+uvicorn
+requests
+streamlit
 scikit-learn
 statsmodels
-jupyter
+matplotlib
 plotly
